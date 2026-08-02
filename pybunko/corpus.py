@@ -35,7 +35,10 @@ def paragraph_rows(work, doc) -> list[dict]:
 
 
 def work_row(work, doc) -> dict:
-    """作品 → 1行（書誌＋全文）。作品レベルの分析・全文検索用。"""
+    """作品 → 1行（書誌＋全文）。作品レベルの分析・全文検索用。
+
+    author/author_yomi は代表著者。共著は authors/authors_yomi（リスト）に全員。
+    """
     plain = '\n'.join(p.plain for p in doc.paragraphs)
     reading = '\n'.join(p.reading for p in doc.paragraphs)
     return {
@@ -44,6 +47,8 @@ def work_row(work, doc) -> dict:
         'title_yomi': work.title_yomi,
         'author': work.author,
         'author_yomi': work.author_yomi,
+        'authors': [a.name for a in work.authors],
+        'authors_yomi': [a.yomi for a in work.authors],
         'copyrighted': work.copyrighted,
         'n_paragraphs': len(doc.paragraphs),
         'n_chars': len(plain),
@@ -62,6 +67,7 @@ def work_json_row(work, doc) -> dict:
     d['work_id'] = work.work_id
     d['title_yomi'] = work.title_yomi
     d['author_yomi'] = work.author_yomi
+    d['authors'] = [a.name for a in work.authors]   # 代表が先頭。単著は1件
     d['copyrighted'] = work.copyrighted
     return d
 
@@ -89,14 +95,16 @@ def author_index(works) -> list[dict]:
 
     カタログ（作家別作品一覧）から目次ページがすぐ作れる。出力は構造化データで、
     表示（Flutter/ビューア）は別。各作家に五十音の行ラベル(row)を付す。
+    共著作品は関わった全作家の棚に載る（重複入力は work_id で畳む）。
     """
-    from collections import defaultdict
-    groups: dict[tuple, list] = defaultdict(list)
+    groups: dict[tuple, dict] = {}
     for w in works:
-        groups[(w.author_yomi, w.author)].append(w)
+        for a in w.authors:
+            groups.setdefault((a.yomi, a.name), {})[w.work_id] = w
     out = []
     for (yomi, name) in sorted(groups):
-        ws = sorted(groups[(yomi, name)], key=lambda w: (w.title_yomi, w.title))
+        ws = sorted(groups[(yomi, name)].values(),
+                    key=lambda w: (w.title_yomi, w.title))
         out.append({
             'author': name, 'author_yomi': yomi, 'row': _kana_row(yomi),
             'count': len(ws),

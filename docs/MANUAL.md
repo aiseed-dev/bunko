@@ -87,13 +87,18 @@ lib.build_sqlite('aozora.db')                        # メタデータ（約1秒
 lib.build_sqlite('aozora.db', documents=True, limit=100)  # 本文JSONも埋める
 
 from pybunko import db
-db.search('aozora.db', '芥川')          # メタ検索（速い・部分一致）
-db.authors('aozora.db')                 # 書架（作家別作品数・よみ順）
+db.search('aozora.db', '芥川')          # メタ検索（速い・部分一致。共著者名でも当たる）
+db.authors('aozora.db')                 # 書架（作家別作品数・よみ順。共著は各著者に計上）
+db.authors_of('aozora.db', '045183')    # 作品の全著者（代表が先頭・seq順）
+db.works_by_author('aozora.db', '鈴木三重吉')   # 著者名（完全一致）の全作品
 doc = db.load_document('aozora.db', '000074')   # 本文JSON → dict（無ければNone）
+db.migrate('aozora.db')                 # 旧DBを最新スキーマへ（非破壊・列と表の追加のみ）
 ```
 
 `works` テーブル: work_id(PK) / title / title_yomi / author / author_yomi / row(五十音行) /
-card_url / text_url / copyrighted / **doc(本文JSON)** / **card(図書カードJSON)**。
+card_url / text_url / copyrighted / ndc / **doc(本文JSON)** / **card(図書カードJSON)**。
+`works.author` は**代表著者**（図書カードの持ち主）。共著の全員は `work_authors`
+テーブル（1行=1作品×1著者・seq=0が代表）に入り、書架には全著者が並ぶ。
 再ビルドでメタは更新、doc / card は保持。
 
 ### 図書カードの詳細メタ（底本・入力者など）

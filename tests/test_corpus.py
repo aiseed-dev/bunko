@@ -26,6 +26,7 @@ def test_work_row(merosu_work, merosu_doc):
     assert row['n_paragraphs'] == len(merosu_doc.paragraphs)
     assert row['n_chars'] > 0
     assert row['copyrighted'] is False
+    assert row['authors'] == ['太宰治']   # 単著: 代表著者1件のリスト
 
 
 def test_to_parquet_roundtrip(merosu_work, merosu_doc, tmp_path):
@@ -40,18 +41,19 @@ def test_to_parquet_roundtrip(merosu_work, merosu_doc, tmp_path):
         set(table.column_names))
 
 
+def _mkwork(wid, title, tyomi, author, ayomi, authors=()):
+    from pybunko import Work
+    return Work(work_id=wid, title=title, title_yomi=tyomi, author=author,
+                author_yomi=ayomi, card_url='c', text_url='t', copyrighted=False,
+                _authors=tuple(authors))
+
+
 def test_author_index():
     """作家別目次（書架）: 作家よみ順・作品よみ順・五十音行ラベル。"""
-    from pybunko import Work
-
-    def w(title, tyomi, author, ayomi):
-        return Work(work_id='0', title=title, title_yomi=tyomi, author=author,
-                    author_yomi=ayomi, card_url='c', text_url='t', copyrighted=False)
-
     works = [
-        w('坊っちゃん', 'ぼっちゃん', '夏目漱石', 'なつめそうせき'),
-        w('こころ', 'こころ', '夏目漱石', 'なつめそうせき'),
-        w('走れメロス', 'はしれめろす', '太宰治', 'だざいおさむ'),
+        _mkwork('1', '坊っちゃん', 'ぼっちゃん', '夏目漱石', 'なつめそうせき'),
+        _mkwork('2', 'こころ', 'こころ', '夏目漱石', 'なつめそうせき'),
+        _mkwork('3', '走れメロス', 'はしれめろす', '太宰治', 'だざいおさむ'),
     ]
     idx = corpus.author_index(works)
     assert [a['author'] for a in idx] == ['太宰治', '夏目漱石']   # よみ順
@@ -59,6 +61,27 @@ def test_author_index():
     natsume = idx[1]
     assert natsume['count'] == 2
     assert [x['title'] for x in natsume['works']] == ['こころ', '坊っちゃん']  # 作品よみ順
+
+
+def test_author_index_coauthor():
+    """共著作品は関わった全作家の棚に載る（各1冊・同一work_id）。"""
+    from pybunko import Author
+    heitai = _mkwork('045183', '一本足の兵隊', 'いっぽんあしのへいたい',
+                     'アンデルセンハンス・クリスチャン', 'あんでるせん',
+                     authors=[Author('アンデルセンハンス・クリスチャン', 'あんでるせん'),
+                              Author('鈴木三重吉', 'すずきみえきち')])
+    idx = corpus.author_index([heitai])
+    assert [a['author'] for a in idx] == \
+        ['アンデルセンハンス・クリスチャン', '鈴木三重吉']
+    assert all(a['count'] == 1 for a in idx)
+    assert all(a['works'][0]['work_id'] == '045183' for a in idx)
+
+
+def test_author_index_dedups_same_work():
+    """同じ Work を二重に渡しても二重計上しない（重複入力への保険）。"""
+    w = _mkwork('1', 'こころ', 'こころ', '夏目漱石', 'なつめ')
+    idx = corpus.author_index([w, w])
+    assert idx[0]['count'] == 1
 
 
 def test_export_index_json(tmp_path):

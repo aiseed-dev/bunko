@@ -52,15 +52,16 @@ pip install -e 'pykobo（独立リポジトリ）[epub]' # EPUB出力も使う�
 
 ```python
 lib = Library()                      # カタログ取得（初回のみ、以後キャッシュ）
-lib.search('なつめそうせき')          # 作品名・著者名・よみの部分一致
-lib.by_author('宮沢賢治')            # 著者の全作品
-lib.works                            # 全17,000+作品のリスト
+lib.search('なつめそうせき')          # 作品名・著者名・よみの部分一致（共著者も対象）
+lib.by_author('宮沢賢治')            # 著者の全作品（共著作品はどの著者名からも）
+lib.works                            # 全作品のリスト（作品単位。共著でも1件）
 ```
 
 ### Work
 
 ```python
-work.title, work.author              # 書誌
+work.title, work.author              # 書誌（author は代表著者=図書カードの持ち主）
+work.authors                         # 全著者の Author タプル（代表が先頭・常に1件以上）
 work.text()                          # 注記付きテキスト（正本そのもの）
 work.document()                      # パース済みDocument
 ```
@@ -93,6 +94,7 @@ doc.to_html() / to_epub(path) / to_speech_text()
 - [x] 縦書き・PDF組版（[washi] エクストラで [washi-md](https://github.com/aiseed-dev/washi-md) に委譲）
 - [x] Parquet一括エクスポート（全作品コーパスをデータ分析へ。[parquet] エクストラ）
 - [x] 公式互換HTML `to_html(compat='aozora')`（見出しアンカー・IDカウンタ。aozora2htmlの兄弟実装）
+- [x] 共著作品の正規化（`Work.authors`・`work_authors` テーブル・書架に全著者。消えていた40作家が復活）
 - [ ] 傍点・複合ルビを mdit-py-cjk-friendly へ上流還元（記法決定が必要）
 
 ## ライセンス

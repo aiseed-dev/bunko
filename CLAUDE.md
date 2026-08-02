@@ -14,7 +14,7 @@
 
 ```
 pybunko/
-  catalog.py / card.py / db.py   → Library・Work・図書カード・SQLite（メタ＋doc/card JSON列）
+  catalog.py / card.py / db.py   → Library・Work・Author・図書カード・SQLite（メタ＋doc/card JSON列＋共著者表）
   parser.py                      → 注記付きテキスト → Document（唯一の中間表現）
   formats.py / corpus.py / convert.py → 出力形式（HTML/EPUB/TTS/MD/JSON/Parquet）
   official.py / fonts.py         → 公式XHTML再現（凍結維持）／外字フォント資産

@@ -24,6 +24,19 @@ def default_cache_dir() -> Path:
 
 
 @dataclass(frozen=True)
+class Author:
+    """作品に関わる人物1件（著者・共著者）。
+
+    カタログCSVは「1行=1作品×1人物」なので、翻訳もの・共著は
+    同じ作品IDに複数の著者行が並ぶ（例: 一本足の兵隊 = アンデルセン＋鈴木三重吉）。
+    """
+    name: str
+    yomi: str = ''
+    person_id: str = ''     # 青空文庫の人物ID（'000019' 等。手組みでは空）
+    role: str = '著者'      # 役割フラグ（将来: 翻訳者/編者…の収容余地）
+
+
+@dataclass(frozen=True)
 class Work:
     """作品1件。text() で本文（注記付きテキスト）を取得する。"""
     work_id: str
@@ -37,6 +50,16 @@ class Work:
     ndc: str = ''   # NDC分類（正規化済み: '913' / 'K933'=児童 / '756 914'=複数）
     _cache_dir: Path = field(repr=False, compare=False,
                              default_factory=default_cache_dir)
+    _authors: tuple = field(repr=False, compare=False, default=())
+
+    @property
+    def authors(self) -> tuple:
+        """代表著者を先頭とする全著者（Author のタプル）。常に1件以上。
+
+        不変条件: authors[0].name == author / authors[0].yomi == author_yomi。
+        手組みの Work（_authors 未指定）でも author から単著として導出する。
+        """
+        return self._authors or (Author(self.author, self.author_yomi),)
 
     @property
     def mirror_url(self) -> str:
@@ -104,41 +127,56 @@ class Library:
             if not names:
                 raise ValueError(f'空のzip: {CATALOG_URL}')
             text = zf.read(names[0]).decode('utf-8-sig')
-        works = []
+        # カタログCSVは「1行=1作品×1人物」。共著・翻訳ものは同じ作品IDが
+        # 複数行に割れるので、作品ID単位に束ねて Work 1件＋authors に集約する。
+        groups: dict[str, list[dict]] = {}
         for row in csv.DictReader(io.StringIO(text)):
             if row['役割フラグ'] != '著者' or not row['テキストファイルURL']:
                 continue
-            copyrighted = (row['作品著作権フラグ'] == 'あり'
-                           or row['人物著作権フラグ'] == 'あり')
+            groups.setdefault(row['作品ID'], []).append(row)
+        works = []
+        for wid, rows in groups.items():   # dict は挿入順＝カタログ初出順
+            copyrighted = any(r['作品著作権フラグ'] == 'あり'
+                              or r['人物著作権フラグ'] == 'あり' for r in rows)
             if self.public_domain_only and copyrighted:
                 continue
+            rep = _primary_row(rows)
+            authors = tuple(
+                Author(name=f"{r['姓']}{r['名']}",
+                       yomi=f"{r['姓読み']}{r['名読み']}",
+                       person_id=r.get('人物ID', ''))
+                for r in [rep] + [r for r in rows if r is not rep])
             works.append(Work(
-                work_id=row['作品ID'],
-                title=row['作品名'], title_yomi=row['作品名読み'],
-                author=f"{row['姓']}{row['名']}",
-                author_yomi=f"{row['姓読み']}{row['名読み']}",
-                card_url=row['図書カードURL'],
-                text_url=row['テキストファイルURL'],
+                work_id=wid,
+                title=rep['作品名'], title_yomi=rep['作品名読み'],
+                author=authors[0].name,
+                author_yomi=authors[0].yomi,
+                card_url=rep['図書カードURL'],
+                text_url=rep['テキストファイルURL'],
                 copyrighted=copyrighted,
-                ndc=row.get('分類番号', '').removeprefix('NDC').strip(),
-                _cache_dir=self.cache_dir))
+                ndc=rep.get('分類番号', '').removeprefix('NDC').strip(),
+                _cache_dir=self.cache_dir,
+                _authors=authors))
         return works
 
     def search(self, query: str, limit: int = 20) -> list[Work]:
-        """作品名・著者名・よみ の部分一致検索。"""
+        """作品名・著者名・よみ の部分一致検索（共著者も対象）。"""
         q = query.strip()
         if not q:
             return []
         hits = [w for w in self.works
                 if q in w.title or q in w.title_yomi
-                or q in w.author or q in w.author_yomi]
+                or any(q in a.name or q in a.yomi for a in w.authors)]
         hits.sort(key=lambda w: (w.title != q, not w.title.startswith(q),
-                                 w.author != q, w.title_yomi))
+                                 all(a.name != q for a in w.authors),
+                                 w.title_yomi))
         return hits[:limit]
 
     def by_author(self, author: str) -> list[Work]:
+        """著者名（部分一致）の作品。共著作品はどの著者名からも引ける。"""
         return [w for w in self.works
-                if author in w.author or author in w.author_yomi]
+                if any(author in a.name or author in a.yomi
+                       for a in w.authors)]
 
     def export_parquet(self, path: str, works: list[Work] | None = None,
                        granularity: str = 'paragraph',
@@ -149,7 +187,7 @@ class Library:
         取得はキャッシュ経由。取得やパースに失敗した作品はスキップする。
         """
         from . import corpus
-        targets = list(works if works is not None else self.works)
+        targets = _unique(works if works is not None else self.works)
         if limit is not None:
             targets = targets[:limit]
         rows: list[dict] = []
@@ -173,7 +211,7 @@ class Library:
         依存は標準ライブラリ sqlite3 のみ。取得は必ずキャッシュ経由。
         """
         from . import db
-        targets = list(works if works is not None else self.works)
+        targets = _unique(works if works is not None else self.works)
         if limit is not None:
             targets = targets[:limit]
         db.build_catalog(targets, path)
@@ -206,7 +244,9 @@ class Library:
         import json
         data = {'authors': self.index(works)}
         data['total_authors'] = len(data['authors'])
-        data['total_works'] = sum(a['count'] for a in data['authors'])
+        # 共著作品は複数の作家に載る（count合計 ≠ 作品数）。作品数は異なりで数える
+        data['total_works'] = len({x['work_id'] for a in data['authors']
+                                   for x in a['works']})
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False)
         return path
@@ -220,7 +260,7 @@ class Library:
         """
         import json
         from . import corpus
-        targets = list(works if works is not None else self.works)
+        targets = _unique(works if works is not None else self.works)
         if limit is not None:
             targets = targets[:limit]
         n = 0
@@ -234,6 +274,34 @@ class Library:
                                    ensure_ascii=False) + '\n')
                 n += 1
         return path
+
+
+_CARD_PERSON_RE = re.compile(r'/cards/(\d+)/')
+
+
+def _primary_row(rows: list[dict]) -> dict:
+    """代表著者の行 = 図書カードURLのディレクトリ（人物ID）と一致する人物。
+
+    実測（2026-07カタログ）: 全17,335作品でちょうど1行が一致する。
+    CSVの行順は当てにならない（重複402作品中、先頭行が代表なのは258件のみ）。
+    一致が無ければ先頭行に落とす。
+    """
+    for r in rows:
+        m = _CARD_PERSON_RE.search(r.get('図書カードURL') or '')
+        if m and m.group(1) == r.get('人物ID'):
+            return r
+    return rows[0]
+
+
+def _unique(works) -> list:
+    """work_id 単位に畳む（呼び出し側が重複リストを渡した場合の保険）。"""
+    seen, out = set(), []
+    for w in works:
+        if w.work_id in seen:
+            continue
+        seen.add(w.work_id)
+        out.append(w)
+    return out
 
 
 def _fetch(url: str, cache: Path) -> bytes:

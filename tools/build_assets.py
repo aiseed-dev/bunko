@@ -86,6 +86,7 @@ db.store_documents(dbp, docs)
 db.store_cards(dbp, cards)
 st = db.stats(dbp)
 print(f"aozora.db: {pathlib.Path(dbp).stat().st_size/1024/1024:.1f} MB  stats={st}  取得失敗={ng}")
+print(f"作家 {st['authors']} 人 / 著者リンク {st['author_links']} 行（共著は各著者に計上）")
 
 # 5) NDL読みコーパスのフラグ（reading_corpus 列） --------------------------
 from pybunko.ndl import mark_reading_corpus

@@ -19,8 +19,8 @@ Pythonライブラリ（pybunko）**と、生成した**データ資産**。運�
 | 場所 | 中身 |
 |---|---|
 | `pybunko/` | Python ライブラリ ── 正本→Document→JSON/SQLite/EPUB/公式XHTML/フォント資産/xlsx |
-| `assets/` | データ資産 ── `aozora.db`（全17,335作品/981作家メタ＋代表27作品の本文）・IPAex明朝（JIS X 0213全外字入り）・`jis2ucs.json`・`cp932.bin` |
-| `tests/` | 153テスト・完全オフライン（urlopen遮断） |
+| `assets/` | データ資産 ── `aozora.db`（全17,335作品/1,021作家メタ＋代表27作品の本文）・IPAex明朝（JIS X 0213全外字入り）・`jis2ucs.json`・`cp932.bin` |
+| `tests/` | 168テスト・完全オフライン（urlopen遮断） |
 | `tools/` | 開発用: `build_assets.py`・`build_gaiji_table.py`・examples/（静的な書架・ビューアの試作） |
 | `docs/` | DESIGN・MANUAL・KUMIHAN・LICENSING ほか（正本） |
 

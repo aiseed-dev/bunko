@@ -110,13 +110,23 @@ bunko/
 ```sql
 works(work_id PK, title, title_yomi, author, author_yomi,
       row,             -- 五十音行（書架タブ用）
-      card_url, text_url, copyrighted,
+      card_url, text_url, copyrighted, ndc,
       doc  TEXT,       -- 本文JSON（未取得はNULL。取得次第埋める）
       card TEXT)       -- 図書カードJSON（底本・入力者・生没年・ファイル一覧）
+
+work_authors(work_id, person_id, author, author_yomi, row,
+             seq,     -- 0 = 代表著者（works.author と同一）
+             role)    -- '著者'（翻訳者等の将来収容余地）
 ```
-- メタは UPSERT で更新、doc/card は保持。ALTER による前方マイグレーション。
-- 実測: 全カタログ 17,335作品/981作家 → 約1秒・5.6MB（メタのみ）。
-- 既知の割り切り: work_id 主キーのため共著は1行（副著者は card JSON 側に全員残る）。
+- works は**作品単位**（共著でも1行）。`works.author` は代表著者 ＝
+  図書カードURLのディレクトリ（人物ID）と一致する人物。カタログCSVの
+  行順は代表を保証しないため使わない（実測: 重複402作品中、先頭行が代表なのは258件のみ）。
+- 著者の全件は work_authors（1行=1作品×1著者）。書架集計 `db.authors()` は
+  ここを GROUP BY——共著は両作家の棚に載る。
+- メタは UPSERT で更新、doc/card は保持。ALTER＋CREATE TABLE IF NOT EXISTS による
+  前方マイグレーション（`db.migrate()`。旧DBでは works から代表著者を種付け）。
+  work_authors の無い旧配布DBに対しては search/authors が従来SQLへフォールバック。
+- 実測: 全カタログ 17,335作品/**1,021作家**（著者リンク 17,744行）→ 約1秒。
 
 ### 5.3 フォント資産
 
@@ -176,7 +186,8 @@ works(work_id PK, title, title_yomi, author, author_yomi,
 2. ~~Flet 工作員ツールの再構成~~ → **完成（AISeed工房 aozora_kobo.py）**: 検査/資産/検証の3タブ
 2.5 朗読パック: 生成側は**完成**（pybunko.audio ── VOICEVOX/edge-tts→Opus＋段落manifest）。
     アプリ側の再生（just_audio等＋manifestシーク・ハイライト同期、端末TTSへのフォールバック）が次
-3. 共著の正規化（work_authors テーブル）が必要になったら追加
+3. ~~共著の正規化（work_authors テーブル）が必要になったら追加~~ → 実装済み（2026-08。
+   消えていた40作家が書架に復活。回帰の基準: 一本足の兵隊 045183 = アンデルセン＋鈴木三重吉）
 4. 注記の追加対応（訓点・送り仮名・字の大きさ・罫囲み等）── MANUAL §5.1 のリズムで
 5. 公開: ~~GitHub push~~（済: aiseed-dev/bunko）。PyPIへの個別登録はしない（ユーザー決定）。
    次は aozorahack への提示（「サーバを増やさない実装例」として）
