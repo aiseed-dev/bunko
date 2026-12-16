@@ -13,7 +13,7 @@
 - assets/fonts/（IPAex明朝）を fonts/ に置く。外字を実文字で描くための本文フォント。
 - 作品本文は読むときにミラー（pybunko.MIRROR）から取る。
 
-要: flet と flet-cli の入った Python で実行すること（pykobo の pin に合わせ flet==0.86.0）。
+要: flet と flet-cli の入った Python で実行すること（apps/kobo の pin に合わせ flet==0.86.0）。
 """
 import importlib.metadata
 import pathlib

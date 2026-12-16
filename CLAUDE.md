@@ -8,8 +8,8 @@
 （docs/ が正本）。運用（資産の再生成・ミラー取得・書架データの維持）を担う。
 配信一式（server/）と閲覧アプリ「新館」（apps/shinkan/）もここに置く（2026-12-16 集約）。
 
-エディタ（AISeed工房）は [pykobo](https://github.com/aiseed-dev/pykobo) に
-独立した（2026-07-18）。pykobo は pybunko をここから参照する。
+エディタ（AISeed工房）は 2026-07-18 に pykobo として独立したが、2026-12-16 に
+ここへ引き取った（apps/kobo/。そのフォルダーの CLAUDE.md に固有の規則がある）。
 
 ## アーキテクチャ（変更時は事前相談）
 
@@ -22,6 +22,7 @@ pybunko/
   xlsx.py                        → 表計算(xlsx)の最小I/O（stdlibのみ）
   data/                          → CC0対応表（再生成は tools/build_gaiji_table.py）
 apps/shinkan/                    → 閲覧アプリ「新館」（Flet。pybunko の利用例・自前ロジックを持たない）
+apps/kobo/                       → エディタ「AISeed工房」（Flet。変換・解析は pybunko/pywashi/pyasciidoc へ委譲）
 server/                          → 検索API（app/main.py）・systemd・Caddyfile・SETUP.md（手順の正本）
 ```
 

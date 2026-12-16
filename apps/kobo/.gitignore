@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+# アプリ実行時の取得キャッシュ（同梱デモzipのみ追跡）
+aozora_cache/*
+!aozora_cache/1567_ruby_4948.zip
+# 実行時生成物
+assets/
+print_out/
+images/

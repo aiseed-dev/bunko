@@ -2,6 +2,10 @@
 
 作成: 2026-07-11。この文書が全体設計の正本（置き場: **bunko/docs/**）。使い方の詳細は [MANUAL.md](MANUAL.md)。
 
+> **改定（2026-12-16）: エディタ（AISeed工房・旧 pykobo）を bunko へ引き取った（apps/kobo/）。**
+> 閲覧アプリ「新館」（apps/shinkan/）と配信一式（server/）も同日ここに集めた。
+> 下の 2026-07-18 の分離のうち、pykobo の分は取り消し。forms は独立のまま。
+>
 > **改定（2026-07-18）: エディタ（AISeed工房→pykobo）と FormRescue（→forms）を独立リポジトリに分離。**
 > bunko は青空文庫そのもの（pybunko＋データ資産＋docs）に純化し、運用を担う。
 > エコシステム: pykobo=エディタ（pywashi/pyasciidoc/pybunkoを関連コンポーネント
@@ -23,6 +27,7 @@ bunko/
 ├── tests/            # 167テスト（完全オフライン）※PyPI未登録・editable/git指定で利用
 ├── assets/           # データ資産（aozora.db・catalog.zip・IPAex明朝・jis2ucs.json・cp932.bin）
 ├── apps/shinkan/     # 閲覧アプリ「新館」（Flet。pykobo から移管 2026-12-16）
+├── apps/kobo/        # エディタ「AISeed工房」（Flet。旧 pykobo リポジトリ。2026-12-16 引き取り）
 ├── server/           # 配信一式（検索API・systemd・Caddyfile・SETUP.md）
 ├── tools/            # build_assets.py・build_web.py・build_gaiji_table.py・examples/
 └── docs/             # この設計書・マニュアル・LICENSING（正本）

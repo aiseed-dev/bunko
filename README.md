@@ -3,11 +3,13 @@
 青空文庫の正本（注記付きテキスト）を**構造化Unicodeデータに変換する
 Pythonライブラリ（pybunko）**と、生成した**データ資産**。運用（資産の
 再生成・ミラー取得・書架データの維持）を担う独立リポジトリ。ライブラリは
-サーバなしで動きます。配信一式（検索APIと閲覧アプリ）もここに置いています。
+サーバなしで動きます。配信一式（検索APIと閲覧アプリ）と、エディタ
+「AISeed工房」（apps/kobo/）もここに置いています。
 
-> エディタ「AISeed工房」は [pykobo](https://github.com/aiseed-dev/pykobo) へ、
 > webフォームの道具 FormRescue は [forms](https://github.com/aiseed-dev/forms) へ
 > 独立しました（2026-07-18。それまでの履歴はこのリポジトリにあります）。
+> エディタ「AISeed工房」も同日 [pykobo](https://github.com/aiseed-dev/pykobo) として
+> 独立しましたが、2026-12-16 にここへ戻しました（apps/kobo/）。
 
 > かつて同居していた Flutter 読者アプリ（app/bunko）は廃止しました
 > （コードは git 履歴 〜2026-07-17 から復元できます）。
@@ -42,7 +44,7 @@ pip install -e '.[epub]'      # import pybunko（PyPI未登録。git指定でも
 pytest tests                  # 167テスト・完全オフライン
 ```
 
-エディタから使う場合は [pykobo](https://github.com/aiseed-dev/pykobo) を参照。
+エディタ（AISeed工房）は [apps/kobo/](apps/kobo/) を参照。
 
 データ資産の再生成:
 
