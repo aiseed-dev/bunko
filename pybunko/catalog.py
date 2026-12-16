@@ -2,18 +2,23 @@
 
 データ源は aozorabunko/aozorabunko GitHubミラーの静的ファイルのみ。
 公式サーバー（aozora.gr.jp）には一切アクセスしない。
+
+ミラーは同じディレクトリ構成（index_pages/・cards/）の静的配信なら何でもよく、
+環境変数 PYBUNKO_MIRROR で差し替えられる。
 """
 from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 import zipfile
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-MIRROR = 'https://raw.githubusercontent.com/aozorabunko/aozorabunko/master/'
+_DEFAULT_MIRROR = 'https://raw.githubusercontent.com/aozorabunko/aozorabunko/master/'
+MIRROR = os.environ.get('PYBUNKO_MIRROR', _DEFAULT_MIRROR).rstrip('/') + '/'
 _TIMEOUT = 30  # ミラー取得のタイムアウト秒（応答停滞での無限ハングを防ぐ）
 CATALOG_URL = MIRROR + 'index_pages/list_person_all_extended_utf8.zip'
 _AOZORA_URL_RE = re.compile(r'https?://www\.aozora\.gr\.jp/(cards/.+)')
@@ -308,6 +313,11 @@ def _fetch(url: str, cache: Path) -> bytes:
     if cache.exists():
         return cache.read_bytes()
     cache.parent.mkdir(parents=True, exist_ok=True)
-    data = urllib.request.urlopen(url, timeout=_TIMEOUT).read()
+    resp = urllib.request.urlopen(url, timeout=_TIMEOUT)
+    # Pyodide(pyodide_http)は404でも例外にしない。エラー本文をキャッシュに残さない
+    status = getattr(resp, 'status', 200)
+    if status != 200:
+        raise OSError(f'取得失敗 HTTP {status}: {url}')
+    data = resp.read()
     cache.write_bytes(data)
     return data

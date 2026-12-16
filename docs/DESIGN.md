@@ -20,11 +20,19 @@
 ```
 bunko/
 ├── pybunko/          # Pythonライブラリ（中核＋official＋fonts＋xlsx）
-├── tests/            # 153テスト（完全オフライン）※PyPI未登録・editable/git指定で利用
-├── assets/           # データ資産（aozora.db・IPAex明朝・jis2ucs.json・cp932.bin）
-├── tools/            # build_assets.py・build_gaiji_table.py・examples/
+├── tests/            # 167テスト（完全オフライン）※PyPI未登録・editable/git指定で利用
+├── assets/           # データ資産（aozora.db・catalog.zip・IPAex明朝・jis2ucs.json・cp932.bin）
+├── apps/shinkan/     # 閲覧アプリ「新館」（Flet。pykobo から移管 2026-12-16）
+├── server/           # 配信一式（検索API・systemd・Caddyfile・SETUP.md）
+├── tools/            # build_assets.py・build_web.py・build_gaiji_table.py・examples/
 └── docs/             # この設計書・マニュアル・LICENSING（正本）
 ```
+
+2026-12-16 に配信まわりを集約した。配信の設定が git の外にあり、マシンの
+作り直しで失われたのが理由。生成物（web-dist/）は入れず、作り方
+（tools/build_web.py）を入れる。同日時点で GitHub ミラーは参照できない
+（2026-08-23の告知以降）。カタログは assets/catalog.zip の写しで開き、取得元は
+環境変数 PYBUNKO_MIRROR で差し替えられる。
 
 ## 0. 一言要約
 

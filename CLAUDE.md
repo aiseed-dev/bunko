@@ -6,6 +6,7 @@
 **pybunko**（正本→Unicode Document→JSON/SQLite/EPUB/公式XHTML/フォント資産）
 と、生成した**データ資産**（assets/）、開発スクリプト（tools/）、設計文書
 （docs/ が正本）。運用（資産の再生成・ミラー取得・書架データの維持）を担う。
+配信一式（server/）と閲覧アプリ「新館」（apps/shinkan/）もここに置く（2026-12-16 集約）。
 
 エディタ（AISeed工房）は [pykobo](https://github.com/aiseed-dev/pykobo) に
 独立した（2026-07-18）。pykobo は pybunko をここから参照する。
@@ -20,13 +21,17 @@ pybunko/
   official.py / fonts.py         → 公式XHTML再現（凍結維持）／外字フォント資産
   xlsx.py                        → 表計算(xlsx)の最小I/O（stdlibのみ）
   data/                          → CC0対応表（再生成は tools/build_gaiji_table.py）
+apps/shinkan/                    → 閲覧アプリ「新館」（Flet。pybunko の利用例・自前ロジックを持たない）
+server/                          → 検索API（app/main.py）・systemd・Caddyfile・SETUP.md（手順の正本）
 ```
 
 ## 絶対規則
 
 1. 公式サーバー（aozora.gr.jp）にアクセスしない。取得はGitHubミラー
    `raw.githubusercontent.com/aozorabunko/aozorabunko/master/` のみ・必ずキャッシュ経由。
-2. pybunko本体はゼロ依存（標準ライブラリのみ）。重い依存は extras（epub/washi/parquet/font）。
+   （このミラーは2026-08-23の告知以降、参照できない。カタログは `assets/catalog.zip` の写しを使う。
+   同じ構成の静的配信へは環境変数 `PYBUNKO_MIRROR` で差し替える。）
+2. pybunko本体はゼロ依存（標準ライブラリのみ）。重い依存は extras（epub/washi/asciidoc/parquet/font/audio）。
 3. 著作権存続作品はデフォルト除外（public_domain_only=True）。
 4. Document が唯一の中間表現。出力形式は formats に関数を足す。
 5. **PyPIには登録しない**。利用は `pip install -e '.[epub]'` か
@@ -42,6 +47,14 @@ pip install -e '.[epub]' pytest && pytest tests   # 完全オフライン（urlo
 - 回帰の基準作品: 走れメロス（同梱fixture）・吾輩は猫である（外字35）・山月記（外字22）
 - 新しい注記対応は、_ref/aozora2html（Ruby, CC0）のテストを意味構造ファーストで
   pytest に翻訳してから実装（詳細: docs/MANUAL.md §5.1）
+
+## 新館のWebビルドと配信
+
+```bash
+python tools/build_web.py        # web-dist/（生成物・git管理外）。要 flet==0.86.0 と flet-cli
+```
+
+配置と検索APIの手順は server/SETUP.md。生成物や証明書はコミットしない。
 
 ## データ資産の再生成
 

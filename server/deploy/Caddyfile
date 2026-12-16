@@ -1,0 +1,26 @@
+# /etc/caddy/Caddyfile ── debpc での kobo/koboapi 配信（Cloudflareプロキシ前提）
+# TLS: Cloudflare Origin CA 証明書（15年有効・CFプロキシ経由でのみ信頼される）。
+#      ダッシュボード SSL/TLS → Origin Server → Create Certificate で作成し、
+#      /etc/caddy/certs/origin.pem（証明書）と origin.key（秘密鍵）に置く。
+# 更新デーモン不要。mTLS(Authenticated Origin Pulls)を足す時は client_auth を追記。
+
+kobo.aiseed.page {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	root * /srv/kobo
+	encode gzip
+	# 再ビルドしても名前が変わらないファイル。古い版を使い回させない
+	@app path /app.tar.gz *.whl
+	header @app Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+koboapi.aiseed.page {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	reverse_proxy 127.0.0.1:8080
+}
+
+# LAN用: IP直打ちの http（hosts 設定の無い端末・API直結）
+http://192.168.100.5 {
+	reverse_proxy 127.0.0.1:8080
+}

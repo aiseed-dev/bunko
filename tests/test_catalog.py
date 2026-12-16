@@ -113,3 +113,39 @@ def test_work_authors_default_single():
              copyrighted=False)
     assert len(w.authors) == 1
     assert w.authors[0].name == '太宰治' and w.authors[0].yomi == 'だざいおさむ'
+
+
+def test_fetch_rejects_error_body(tmp_path, monkeypatch):
+    """Pyodide(pyodide_http)は404でも例外にしない。エラー本文をキャッシュに残さない。"""
+    import urllib.request
+    from pybunko import catalog
+
+    class _Resp:
+        status = 404
+
+        def read(self):
+            return b'404: Not Found'
+
+    monkeypatch.setattr(urllib.request, 'urlopen', lambda *a, **k: _Resp())
+    cache = tmp_path / 'catalog.zip'
+    with pytest.raises(OSError):
+        catalog._fetch('http://127.0.0.1/catalog.zip', cache)
+    assert not cache.exists()
+
+
+def test_mirror_env_override():
+    """PYBUNKO_MIRROR で取得元を差し替えられる（末尾スラッシュは補う）。"""
+    import os
+    import pathlib
+    import subprocess
+    import sys
+
+    out = subprocess.run(
+        [sys.executable, '-c',
+         'from pybunko import catalog; print(catalog.MIRROR); print(catalog.CATALOG_URL)'],
+        env={**os.environ, 'PYBUNKO_MIRROR': 'https://mirror.example/aozora'},
+        cwd=pathlib.Path(__file__).parent.parent,
+        capture_output=True, text=True, check=True).stdout.split()
+    assert out[0] == 'https://mirror.example/aozora/'
+    assert out[1] == ('https://mirror.example/aozora/'
+                      'index_pages/list_person_all_extended_utf8.zip')

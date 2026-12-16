@@ -4,3 +4,7 @@ app/pykobo/assets/
 export_out/
 __pycache__/
 _ref/
+
+# tools/build_web.py の生成物・wheel作成の残骸
+web-dist/
+build/
