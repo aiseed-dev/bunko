@@ -6,6 +6,7 @@
 request.client に写す。ヘッダーを自分では読まない（先頭は客が好きに書ける）。
 DB は読み取り専用（pybunko.db の検索系関数はスキーマを変更しない）。
 """
+import ipaddress
 import os
 import time
 
@@ -27,20 +28,33 @@ app.add_middleware(CORSMiddleware, allow_origins=ALLOW_ORIGINS,
 
 # 素朴なIP別トークンバケット（守りはアプリ側でも持つ）
 _RATE, _BURST = 10.0, 20.0   # 10 req/s・バースト20
-_buckets: dict[str, tuple[float, float]] = {}
+_MAX_BUCKETS = 10_000
+_buckets: dict[str, tuple[float, float]] = {}   # 並びは「最後に来た順」（古い物が先頭）
+
+
+def _client_key(host: str) -> str:
+    """回数を数える単位。IPv6 は 1 人が番地を幾つも持てるので /64 でまとめる。"""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if ip.version == 6:
+        return f'{ipaddress.ip_network((ip, 64), strict=False).network_address}/64'
+    return str(ip)
 
 
 @app.middleware('http')
 async def _ratelimit(request: Request, call_next):
-    ip = request.client.host if request.client else '-'
+    ip = _client_key(request.client.host if request.client else '-')
     now = time.monotonic()
-    tokens, last = _buckets.get(ip, (_BURST, now))
+    tokens, last = _buckets.pop(ip, (_BURST, now))
     tokens = min(_BURST, tokens + (now - last) * _RATE)
-    if tokens < 1.0:
+    limited = tokens < 1.0
+    _buckets[ip] = (tokens if limited else tokens - 1.0, now)   # 末尾（最新）に置き直す
+    while len(_buckets) > _MAX_BUCKETS:   # 溢れたら、最後に来たのが一番古い物から消す
+        del _buckets[next(iter(_buckets))]
+    if limited:
         return JSONResponse({'detail': 'rate limited'}, status_code=429)
-    if len(_buckets) > 10_000:   # 念のための掃除
-        _buckets.clear()
-    _buckets[ip] = (tokens - 1.0, now)
     return await call_next(request)
 
 

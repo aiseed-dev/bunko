@@ -1,4 +1,4 @@
 # 検索API（server/app/main.py）がサーバーで要る物。pybunko は入れない（clone を PYTHONPATH で読む）。
-# 確かめた版（2026-12-16）: fastapi 0.168.1、uvicorn 0.57.0、Python 3.13
-fastapi
-uvicorn
+# 確かめた版をそのまま書く（2026-12-16、Python 3.13）。上げる時は、手元で確かめてからここを書き替える。
+fastapi==0.168.1
+uvicorn==0.57.0

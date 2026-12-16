@@ -65,6 +65,7 @@ sudo ls -l /etc/caddy/certs/
 ```bash
 cd ~/dev/bunko
 python tools/build_web.py                       # web-dist/ ができる。要 flet==0.86.0 と flet-cli
+find web-dist -type l                           # 何も出ないこと（シンボリックリンクは送らない）
 rsync -a --delete web-dist/ deb2:kobo-dist/     # deb2 の ~dev/kobo-dist/ へ
 ```
 
@@ -92,8 +93,11 @@ ss -tln | grep 8030                                       # 127.0.0.1 だけで�
 
 ```bash
 sudo install -d -o root -g root -m 755 /srv/kobo
-sudo rsync -a --delete --chown=root:root --chmod=D755,F644 /home/dev/kobo-dist/ /srv/kobo/
+sudo rsync -a --no-links --delete --chown=root:root --chmod=D755,F644 /home/dev/kobo-dist/ /srv/kobo/
 ```
+
+`--no-links` は外さない。Caddy はリンクをたどり、Caddy の利用者は証明書の鍵を読める。
+リンクをそのまま写すと、`kobo-dist/` に鍵へのリンクを 1 つ置かれるだけで、鍵が外から読める。
 
 ## 6. [deb2 root] Caddy
 
@@ -123,7 +127,7 @@ sudo systemctl reload caddy       # Valid configuration と出てから
 | unit | 上に加えて、4 の `install` と `daemon-reload` |
 | サイトの `.caddy` | 上の pull の後、6 の `install`・`validate`・`reload` |
 | 新館 | 3 と 5 |
-| venv の中身 | [deb2 root] `sudo /opt/aozora-api/.venv/bin/pip install -q -U -r /opt/aozora-api/bunko/server/requirements.txt` → restart（apt では新しくならない） |
+| venv の中身 | `server/requirements.txt` の版を、手元で確かめてから書き替えて push → [deb2 root] pull の後 `sudo /opt/aozora-api/.venv/bin/pip install -q -r /opt/aozora-api/bunko/server/requirements.txt` → restart（apt では新しくならない） |
 
 ## いまの制約
 
