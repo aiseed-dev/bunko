@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-"""aozora-api — aozora.db を配る検索API（debpc / 127.0.0.1:8080 専用）
+"""aozora-api — aozora.db を配る検索API（deb2 / 127.0.0.1:8030 専用）
 
 前段の Caddy が TLS 終端を担う。ここは loopback でのみ listen。
+客の番地は Caddy が X-Forwarded-For に 1 つだけ入れ、uvicorn（--proxy-headers）が
+request.client に写す。ヘッダーを自分では読まない（先頭は客が好きに書ける）。
 DB は読み取り専用（pybunko.db の検索系関数はスキーマを変更しない）。
 """
 import os
@@ -13,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from pybunko import db
 
-DB_PATH = os.environ.get('AOZORA_DB', '/var/lib/aozora-api/aozora.db')
+DB_PATH = os.environ.get('AOZORA_DB', '/opt/aozora-api/bunko/assets/aozora.db')
 ALLOW_ORIGINS = os.environ.get(
     'AOZORA_CORS',
     'https://kobo.aiseed.page,https://aiseed.dev,https://www.aiseed.dev'
@@ -30,8 +32,7 @@ _buckets: dict[str, tuple[float, float]] = {}
 
 @app.middleware('http')
 async def _ratelimit(request: Request, call_next):
-    ip = request.headers.get('x-forwarded-for',
-                             request.client.host).split(',')[0].strip()
+    ip = request.client.host if request.client else '-'
     now = time.monotonic()
     tokens, last = _buckets.get(ip, (_BURST, now))
     tokens = min(_BURST, tokens + (now - last) * _RATE)

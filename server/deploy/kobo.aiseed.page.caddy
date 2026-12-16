@@ -1,0 +1,55 @@
+# kobo.aiseed.page（新館）と koboapi.aiseed.page（検索API）の Caddy の設定。
+# 置き場: deb2 の /etc/caddy/sites/kobo.aiseed.page.caddy（元はこのファイル。直すのはここ）
+#
+# `import cf_page` は aiai が置く共通の部品（/etc/caddy/snippets/cf-page.caddy）:
+#   aiseed.page 用の Origin CA 証明書の tls、encode、Server ヘッダー消し。
+# 全体の設定（/etc/caddy/Caddyfile）が Cloudflare の番地を trusted_proxies にしているので、
+# {client_ip} は本当の客の番地になる。
+# 記録には相手の IP アドレスが入る（20 MB で切り替え、古い物を 5 つまで）。
+
+(kobo_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
+kobo.aiseed.page {
+	import cf_page
+	import kobo_headers
+	root * /srv/kobo
+
+	log {
+		output file /var/log/caddy/kobo-access.log {
+			roll_size 20mb
+			roll_keep 5
+		}
+	}
+
+	# 再ビルドしても名前が変わらないファイル。古い版を使い回させない
+	@app path /app.tar.gz *.whl
+	header @app Cache-Control "no-cache"
+
+	try_files {path} /index.html
+	file_server
+}
+
+koboapi.aiseed.page {
+	import cf_page
+	import kobo_headers
+
+	log {
+		output file /var/log/caddy/koboapi-access.log {
+			roll_size 20mb
+			roll_keep 5
+		}
+	}
+
+	reverse_proxy 127.0.0.1:8030 {
+		# 客が書いた X-Forwarded-For を捨て、Caddy が確かめた番地 1 つに置き替える。
+		# API（uvicorn）は 127.0.0.1 から来たこの値だけを客の番地として読む
+		header_up X-Forwarded-For {client_ip}
+	}
+}

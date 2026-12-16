@@ -23,7 +23,7 @@ pybunko/
   data/                          → CC0対応表（再生成は tools/build_gaiji_table.py）
 apps/shinkan/                    → 閲覧アプリ「新館」（Flet。pybunko の利用例・自前ロジックを持たない）
 apps/kobo/                       → エディタ「AISeed工房」（Flet。変換・解析は pybunko/pywashi/pyasciidoc へ委譲）
-server/                          → 検索API（app/main.py）・systemd・Caddyfile・SETUP.md（手順の正本）
+server/                          → 検索API（app/main.py）・systemd・Caddy のサイト設定・SETUP.md（手順の正本。配信機は deb2）
 ```
 
 ## 絶対規則

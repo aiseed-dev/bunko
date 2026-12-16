@@ -28,7 +28,7 @@ bunko/
 ├── assets/           # データ資産（aozora.db・catalog.zip・IPAex明朝・jis2ucs.json・cp932.bin）
 ├── apps/shinkan/     # 閲覧アプリ「新館」（Flet。pykobo から移管 2026-12-16）
 ├── apps/kobo/        # エディタ「AISeed工房」（Flet。旧 pykobo リポジトリ。2026-12-16 引き取り）
-├── server/           # 配信一式（検索API・systemd・Caddyfile・SETUP.md）
+├── server/           # 配信一式（検索API・systemd・Caddy のサイト設定・SETUP.md。配信機は deb2）
 ├── tools/            # build_assets.py・build_web.py・build_gaiji_table.py・examples/
 └── docs/             # この設計書・マニュアル・LICENSING（正本）
 ```

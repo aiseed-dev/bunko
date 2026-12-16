@@ -1,85 +1,129 @@
-# server/SETUP.md ── kobo / koboapi の配信手順
+# server/SETUP.md ── kobo / koboapi の配信手順（deb2）
 
-`kobo.aiseed.page`（閲覧アプリ「新館」）と `koboapi.aiseed.page`（検索API）を
-1台の Debian 機で配る手順。2026-12-16 時点の配信機は debpc（192.168.100.5）。
+`kobo.aiseed.page`（閲覧アプリ「新館」）と `koboapi.aiseed.page`（検索API）を、
+家の Web の入口 **deb2**（192.168.100.3）に置く手順。2026-12-16 に決めた形。
 
 ```
-利用者 → Cloudflare（プロキシ。origin は自宅の固定IP）
-          → ルーターの静的NAT（443 → 配信機）
-            → Caddy（TLS は Cloudflare Origin CA 証明書）
+利用者 → Cloudflare（プロキシ。元は家の固定の番地）
+          → ルーターの静的NAT（443 → deb2。変えない）
+            → deb2 の Caddy（aiai が管理。サイトは /etc/caddy/sites/ に 1 つずつ）
                ├ kobo.aiseed.page    → /srv/kobo（tools/build_web.py の生成物）
-               ├ koboapi.aiseed.page → 127.0.0.1:8080 の検索API（aozora.db を読むだけ）
-               └ http://192.168.100.5 → 同じAPI（LAN用）
+               └ koboapi.aiseed.page → 127.0.0.1:8030 の検索API（aozora.db を読むだけ）
 ```
 
-sudo が要る行はユーザーが実行する。以下、リポジトリは `/home/dev/dev/bunko` にある前提。
+- deb2 の Caddy・証明書の置き場・ポートの台帳は **aiai の持ち場**
+  （`~/dev/aiai/kanri/caddy/`、`~/ops/aiai/daichou/ports.toml`）。変える前に aiai の管理者と話す。
+- debpc（開発機）は外から開ける口を持たない。配信の物を debpc に入れない。
+- 役割: **[本人]** push と Cloudflare の画面、**[debpc]** ビルドと送り出し（sudo 無し）、
+  **[deb2 root]** deb2 に置く作業。
 
-## 1. TLS 証明書（Cloudflare ダッシュボード）
+## 置く物
 
-aiseed.page → SSL/TLS → Origin Server → Create Certificate（ホストは既定の
-`*.aiseed.page, aiseed.page`、15年）。表示された証明書を `origin.pem`、秘密鍵を
-`origin.key` として手元に保存する。秘密鍵は画面を閉じると二度と表示されない。
-**どちらもリポジトリに入れない。**
+| 場所（deb2） | 中身 | 持ち主 |
+|---|---|---|
+| `/opt/aozora-api/bunko/` | このリポジトリの clone（API 本体・pybunko・`assets/aozora.db`） | root（誰でも読める） |
+| `/opt/aozora-api/.venv/` | Debian の python3 の venv（fastapi・uvicorn だけ） | root |
+| `/etc/systemd/system/aozora-api.service` | `server/deploy/aozora-api.service` | root |
+| `/srv/kobo/` | 新館の静的ファイル（`web-dist/` の写し） | root（誰でも読める） |
+| `/etc/caddy/sites/kobo.aiseed.page.caddy` | `server/deploy/kobo.aiseed.page.caddy` | root |
+| `/etc/caddy/snippets/cf-page.caddy` | aiseed.page 用の共通の部品 `(cf_page)`（aiai が置く） | root |
+| `/etc/caddy/certs/origin-page-2026-12.pem` `.key` | Cloudflare Origin CA の証明書と鍵 | root:caddy 640 |
 
-## 2. ビルド（sudo 不要）
+サービスの利用者 `aozora-api`（ログインしない）は、コードも DB も読むだけ。
+pybunko は標準ライブラリだけで動くので、venv に入れず clone を `PYTHONPATH` で読む。
+
+## 1. [本人] push
 
 ```bash
-cd /home/dev/dev/bunko
-python tools/build_web.py     # web-dist/ ができる。要 flet==0.86.0 と flet-cli の入った Python
+git -C ~/dev/bunko push
 ```
 
-`web-dist/` には pybunko の wheel も入る。検索APIもこの wheel を使う。
+## 2. [本人] 証明書（Cloudflare の画面）
 
-## 3. 検索API
+aiseed.page → SSL/TLS → Origin Server → Create Certificate。
+
+- 鍵は Cloudflare に作らせる（RSA 2048）。有効期間は 15 年。
+- **ホスト名は `kobo.aiseed.page` と `koboapi.aiseed.page` の 2 つだけ**にする。
+  既定の `*.aiseed.page` と `aiseed.page` は消す（ワイルドカードの証明書は作らない。
+  鍵が漏れた時に、ゾーンの全部の名前を名乗られるため）。
+- 表示された証明書と鍵を、deb2 に直に置く。次の命令を 1 行ずつ打ち、画面の中身を貼って、
+  改行してから Ctrl-D。**鍵は画面を閉じると二度と表示されない。**
 
 ```bash
-sudo apt install -y caddy
-sudo useradd --system --home-dir /opt/aozora-api --shell /usr/sbin/nologin aozora-api || true
-sudo mkdir -p /opt/aozora-api /var/lib/aozora-api /etc/caddy/certs /srv/kobo
-sudo /opt/miniforge3/bin/conda create -y -p /opt/aozora-api/env \
-    python=3.13 fastapi uvicorn uvloop httptools websockets
-sudo /opt/aozora-api/env/bin/pip install /home/dev/dev/bunko/web-dist/pybunko-0.1.0-py3-none-any.whl
-sudo cp /home/dev/dev/bunko/server/app/main.py /opt/aozora-api/
-sudo install -o root -g aozora-api -m 640 /home/dev/dev/bunko/assets/aozora.db /var/lib/aozora-api/
-sudo chown -R root:root /opt/aozora-api
-sudo cp /home/dev/dev/bunko/server/deploy/aozora-api.service /etc/systemd/system/
+sudo install -o root -g caddy -m 640 /dev/stdin /etc/caddy/certs/origin-page-2026-12.pem
+sudo install -o root -g caddy -m 640 /dev/stdin /etc/caddy/certs/origin-page-2026-12.key
+sudo ls -l /etc/caddy/certs/
+```
+
+- SSL/TLS → Overview を **Full (strict)** にする。ゾーン全体の設定なので、aiseed.page に
+  ほかの名前があれば、その元が正しい証明書を持っているかを先に見る。
+- DNS は `kobo` と `koboapi` の A レコード（プロキシ有り、家の固定の番地）。
+- 証明書と鍵は、リポジトリにもチャットにも入れない。
+
+## 3. [debpc] ビルドして送る（sudo 無し）
+
+```bash
+cd ~/dev/bunko
+python tools/build_web.py                       # web-dist/ ができる。要 flet==0.86.0 と flet-cli
+rsync -a --delete web-dist/ deb2:kobo-dist/     # deb2 の ~dev/kobo-dist/ へ
+```
+
+deb2 には flet を入れない（サーバーに要らない物を増やさない）。
+
+## 4. [deb2 root] 検索API
+
+```bash
+getent passwd aozora-api || sudo useradd --system --user-group --home-dir /opt/aozora-api \
+    --no-create-home --shell /usr/sbin/nologin aozora-api
+sudo install -d -o root -g root -m 755 /opt/aozora-api
+sudo git clone https://github.com/aiseed-dev/bunko.git /opt/aozora-api/bunko
+sudo git -C /opt/aozora-api/bunko log --oneline -1      # debpc の main の先頭と同じか
+sudo python3 -m venv /opt/aozora-api/.venv
+sudo /opt/aozora-api/.venv/bin/pip install -q -r /opt/aozora-api/bunko/server/requirements.txt
+sudo install -m 644 /opt/aozora-api/bunko/server/deploy/aozora-api.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now aozora-api
-sleep 3; curl http://127.0.0.1:8080/healthz      # → {"ok":true}
+sleep 3; curl -s http://127.0.0.1:8030/healthz; echo      # → {"ok":true}
+ss -tln | grep 8030                                       # 127.0.0.1 だけで待っている
 ```
 
-リポジトリを直接 `pip install` しない（root 所有の build/ がリポジトリに残る）。
-`pybunko.db.stats()` は書き込みを伴うので配信機では呼ばない。
+`pybunko.db.stats()` は書き込みを伴うので、配信機では呼ばない。
 
-## 4. 新館の配置と Caddy
+## 5. [deb2 root] 新館の静的ファイル
 
 ```bash
-sudo rsync -a --delete /home/dev/dev/bunko/web-dist/ /srv/kobo/
-sudo install -o root -g caddy -m 640 origin.pem origin.key /etc/caddy/certs/
-sudo cp /home/dev/dev/bunko/server/deploy/Caddyfile /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl enable --now caddy && sudo systemctl reload caddy
-sudo ufw allow 443/tcp
-sudo ufw allow from 192.168.100.0/24 to any port 80 proto tcp
+sudo install -d -o root -g root -m 755 /srv/kobo
+sudo rsync -a --delete --chown=root:root --chmod=D755,F644 /home/dev/kobo-dist/ /srv/kobo/
 ```
 
-外向きに開けるのは 443 だけ。80 は LAN 内のみ（証明書の更新に 80 は使わない）。
+## 6. [deb2 root] Caddy
 
-## 5. 確認
+先に、aiai の管理者が `/etc/caddy/snippets/cf-page.caddy`（`(cf_page)`）を置く。
+確かめは Caddy の利用者でする（root で確かめると、記録のファイルが root の物になる）。
 
-- 配信機の中: `curl http://127.0.0.1:8080/healthz`、`ss -tln` で 8080 が 127.0.0.1 のみ
-- **外からの確認は、必ず外の回線から行う**（スマホの回線など）。
-  `https://koboapi.aiseed.page/healthz` と `https://kobo.aiseed.page/`。
-  LAN 内から自宅の固定IPを直接叩いても確認にならない。ルーター（RTX830）は
-  内側からの折り返しを転送せず、自分で応答する（80 は管理画面、443 は拒否）。
-  Cloudflare 経由の名前で開くぶんには LAN 内からでも外を回る。
+```bash
+sudo install -m 644 /opt/aozora-api/bunko/server/deploy/kobo.aiseed.page.caddy /etc/caddy/sites/
+sudo -u caddy env HOME=/var/lib/caddy caddy validate --config /etc/caddy/Caddyfile 2>&1 | tail -1
+sudo systemctl reload caddy       # Valid configuration と出てから
+```
+
+ルーターと deb2 の ufw は変えない（443 は Cloudflare の番地と家の網からだけ）。
+
+## 7. 確かめ
+
+- deb2 の中: `curl -s http://127.0.0.1:8030/healthz`、`systemctl status aozora-api`
+- 外の道: `https://koboapi.aiseed.page/healthz`、`https://koboapi.aiseed.page/search?q=メロス`、
+  `https://kobo.aiseed.page/`。Cloudflare を通る名前で開けば、家の網の中からでも外を回る。
+  家の固定の番地を家の中から直に叩いても確かめにならない（ルーターが自分で答える）。
 
 ## 更新
 
-| 変えたもの | やること |
+| 変えた物 | やる事 |
 |---|---|
-| `aozora.db` | §3 の `install` 行 → `sudo systemctl restart aozora-api` |
-| pybunko / API | `python tools/build_web.py` → §3 の `pip install`（`--force-reinstall` を付ける）と `cp main.py` → restart |
-| 新館 | `python tools/build_web.py` → §4 の `rsync` |
-| conda 環境 | `sudo /opt/miniforge3/bin/conda update -y -p /opt/aozora-api/env --all` → restart（apt では更新されない） |
+| API・pybunko・`aozora.db` | push → [deb2 root] `sudo git -C /opt/aozora-api/bunko pull --ff-only` → `sudo systemctl restart aozora-api` |
+| unit | 上に加えて、4 の `install` と `daemon-reload` |
+| サイトの `.caddy` | 上の pull の後、6 の `install`・`validate`・`reload` |
+| 新館 | 3 と 5 |
+| venv の中身 | [deb2 root] `sudo /opt/aozora-api/.venv/bin/pip install -q -U -r /opt/aozora-api/bunko/server/requirements.txt` → restart（apt では新しくならない） |
 
 ## いまの制約
 

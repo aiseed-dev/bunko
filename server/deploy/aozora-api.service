@@ -1,4 +1,4 @@
-# /etc/systemd/system/aozora-api.service
+# /etc/systemd/system/aozora-api.service（deb2）
 [Unit]
 Description=aozora-api (aozora.db search API, loopback only)
 After=network.target
@@ -6,22 +6,27 @@ After=network.target
 [Service]
 User=aozora-api
 Group=aozora-api
-WorkingDirectory=/opt/aozora-api
-Environment=AOZORA_DB=/var/lib/aozora-api/aozora.db
-ExecStart=/opt/aozora-api/env/bin/uvicorn main:app --host 127.0.0.1 --port 8080
+WorkingDirectory=/opt/aozora-api/bunko/server/app
+# pybunko は標準ライブラリだけで動くので、入れずに clone をそのまま読む
+Environment=PYTHONPATH=/opt/aozora-api/bunko
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=AOZORA_DB=/opt/aozora-api/bunko/assets/aozora.db
+ExecStart=/opt/aozora-api/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8030 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=on-failure
 RestartSec=3
 
-# 隔離（アプリは何も書かない）
+# 隔離（何も書かない。外へ出ない。コードと DB は root の物で、読むだけ）
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
+ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-ReadOnlyPaths=/var/lib/aozora-api
+IPAddressDeny=any
+IPAddressAllow=localhost
 CapabilityBoundingSet=
 
 [Install]

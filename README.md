@@ -23,7 +23,7 @@ Pythonライブラリ（pybunko）**と、生成した**データ資産**。運�
 | `pybunko/` | Python ライブラリ ── 正本→Document→JSON/SQLite/EPUB/公式XHTML/フォント資産/xlsx |
 | `assets/` | データ資産 ── `aozora.db`（全17,335作品/1,021作家メタ＋代表27作品の本文）・`catalog.zip`（作品カタログの写し 2026-07-12）・IPAex明朝（JIS X 0213全外字入り）・`jis2ucs.json`・`cp932.bin` |
 | `apps/shinkan/` | 閲覧アプリ「新館」（Flet）。ブラウザ内で動く静的サイトにできる（`tools/build_web.py`） |
-| `server/` | 配信一式 ── 検索API（FastAPI・`aozora.db` を読むだけ）・systemd・Caddyfile・手順（[SETUP.md](server/SETUP.md)） |
+| `server/` | 配信一式 ── 検索API（FastAPI・`aozora.db` を読むだけ）・systemd・Caddy のサイト設定・手順（[SETUP.md](server/SETUP.md)） |
 | `tests/` | 167テスト・完全オフライン（urlopen遮断） |
 | `tools/` | 開発用: `build_assets.py`・`build_web.py`・`build_gaiji_table.py`・examples/（静的な書架・ビューアの試作） |
 | `docs/` | DESIGN・MANUAL・KUMIHAN・LICENSING ほか（正本） |
